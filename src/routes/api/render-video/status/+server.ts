@@ -49,6 +49,15 @@ function openRouterJobUrl(videoUrl: string | undefined, jobId: string): string {
 	return `${base}/${encodeURIComponent(jobId)}`;
 }
 
+function googleOperationUrl(videoUrl: string | undefined, jobId: string): string {
+	if (/^https?:\/\//i.test(jobId)) return jobId;
+	return `${googleBaseUrl(videoUrl)}/${jobId}`;
+}
+
+function compactBodySnippet(value: string): string {
+	return value.replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
 export const POST: RequestHandler = async ({ request }) => {
 	let body: StatusBody;
 	try {
@@ -93,12 +102,33 @@ export const POST: RequestHandler = async ({ request }) => {
 		});
 	}
 
-	const response = await fetch(`${googleBaseUrl()}/${jobId}`, {
-		headers: { 'x-goog-api-key': apiKey }
-	});
-	const operation = (await response.json().catch(() => ({}))) as GoogleOperation;
+	let response: Response;
+	try {
+		response = await fetch(googleOperationUrl(body.videoUrl, jobId), {
+			headers: { 'x-goog-api-key': apiKey }
+		});
+	} catch (err) {
+		throw error(
+			502,
+			`Unable to poll Google video operation: ${err instanceof Error ? err.message : String(err)}`
+		);
+	}
+	const responseText = await response.text();
+	let operation: GoogleOperation = {};
+	try {
+		operation = responseText ? (JSON.parse(responseText) as GoogleOperation) : {};
+	} catch {
+		operation = {};
+	}
 	if (!response.ok) {
-		throw error(response.status, operation.error?.message || 'Video polling failed');
+		const bodySnippet = compactBodySnippet(responseText);
+		throw error(
+			response.status,
+			operation.error?.message ||
+				(bodySnippet
+					? `Google video polling failed: ${bodySnippet}`
+					: `Google video polling failed with HTTP ${response.status}`)
+		);
 	}
 	if (operation.error?.message) throw error(502, operation.error.message);
 

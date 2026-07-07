@@ -597,7 +597,7 @@ ${sceneMetadata || '(no #@ metadata found)'}`;
 		const firstImage = startFrameImage;
 		const lastImage = endFrameImage;
 		const googleDuration = lastImage ? 8 : 4;
-		const submitUrl = googleSubmitUrl(undefined, videoModel);
+		const submitUrl = googleSubmitUrl(body.videoUrl, videoModel);
 		const buildPayload = () => ({
 			instances: [
 				{
@@ -637,6 +637,8 @@ ${sceneMetadata || '(no #@ metadata found)'}`;
 					: 'Video generation failed'
 			);
 		}
+		if (!submitted.name)
+			throw error(502, 'Google video generation did not return an operation name');
 
 		return json({
 			status: 'pending',
