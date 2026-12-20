@@ -1,13 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import QRCode from 'qrcode'
 import { Pairing } from './pairing.ts'
 
 type Room = {
   token: string
   pairing: Pairing
   expires: number
-  info?: { qr: string; standaloneQr: string; url: string; standaloneUrl: string }
+  info?: { url: string; standaloneUrl: string }
 }
 
 // One private desktop capability and a separate, random sender capability.
@@ -79,15 +78,7 @@ export function rooms(local = false) {
         senders.set(token, room)
         const url = base + '/camera#' + token
         const standaloneUrl = base + '?rear=1'
-        const code = (s: string) =>
-          QRCode.toDataURL(s, { width: 360, margin: 4, errorCorrectionLevel: 'M' })
-        try {
-          const [qr, standaloneQr] = await Promise.all([code(url), code(standaloneUrl)])
-          room.info = { url, qr, standaloneQr, standaloneUrl }
-        } catch {
-          drop(id)
-          return reply(500)
-        }
+        room.info = { url, standaloneUrl }
       } else if (action && action !== 'start') return reply(404)
       if (!room) return reply(200, { status: 'off' })
       if (!room.info) return reply(200, { status: 'starting' })

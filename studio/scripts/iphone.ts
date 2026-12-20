@@ -37,6 +37,10 @@ export function phoneOrigin(
   const files = new Map<string, { body: Buffer; compressed?: Buffer; type: string }>()
   const camera = readFileSync(new URL('./camera.html', import.meta.url))
   const build = fileURLToPath(new URL('../build/', import.meta.url))
+  files.set(invite + '/pair-codec.js', {
+    body: readFileSync(new URL('./pair-codec.js', import.meta.url)),
+    type: 'text/javascript; charset=utf-8'
+  })
   files.set(invite + '/camera', {
     body: camera,
     compressed: gzipSync(camera),
@@ -121,6 +125,11 @@ export function iphone(): Plugin {
     const service = rooms(true)
     vite.middlewares.use((req, res, next) => {
       const path = req.url?.split('?')[0] ?? ''
+      if (path === '/pair-codec.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' })
+        res.end(readFileSync('scripts/pair-codec.js'))
+        return
+      }
       if (path === '/camera') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
         res.end(readFileSync('scripts/camera.html'))

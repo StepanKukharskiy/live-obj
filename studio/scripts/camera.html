@@ -185,45 +185,25 @@
         <div>
           <div role="status" id="state">Ready to pair</div>
           <p id="hint">
-            Use the same Wi-Fi. Only start if you scanned your own computer’s code. Video goes directly
-            to that computer, without audio.
+            Only start if you scanned your own computer’s code on the same local network. Video goes
+            directly to that computer, without audio.
           </p>
         </div>
       </section>
-      <button id="action">Start camera</button>
+      <button id="action" disabled>Start camera</button>
     </main>
-    <script>
+    <script type="module">
+      import { pairingCodec, localVideo, localCandidate } from './pair-codec.js'
       const video = document.querySelector('video'),
         button = document.querySelector('#action'),
         label = document.querySelector('#state'),
         hint = document.querySelector('#hint')
-      const [token, lanHint = ''] = location.hash.slice(1).split('~')
-      // The launcher embeds a private IPv4 hint locally in the QR. Only the
-      // invitation token goes to the pairing endpoint. Keep normal mDNS too.
-      function directAnswer(answer) {
-        if (
-          !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(lanHint) ||
-          lanHint.split('.').length !== 4 ||
-          !lanHint.split('.').every((n) => /^(0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255)
-        )
-          return answer
-        return answer
-          .split('\r\n')
-          .flatMap((line) => {
-            const f = line.split(' ')
-            if (
-              !line.startsWith('a=candidate:') ||
-              f[2]?.toLowerCase() !== 'udp' ||
-              !f[4]?.endsWith('.local') ||
-              f[7] !== 'host'
-            )
-              return [line]
-            f[0] = 'a=candidate:lan' + f[0].slice(12, 25)
-            f[3] = String(Number(f[3]) - 256)
-            f[4] = lanHint
-            return [line, f.join(' ')]
-          })
-          .join('\r\n')
+      const [token, secret = ''] = location.hash.slice(1).split('~')
+      history.replaceState(history.state, '', location.pathname)
+      const codec = /^[\w-]{32}$/.test(token) && /^[\w-]{43}$/.test(secret) ? pairingCodec(secret) : null
+      button.disabled = !codec
+      if (!codec) {
+        status('Scan a new code', 'Open Studio on the computer and scan the QR shown there.')
       }
       let session
       function status(title, detail, live = false) {
@@ -283,7 +263,7 @@
         })
       }
       const network =
-        'Connect both devices to the same Wi-Fi. Keep Phone QR open and allow local network access.'
+        'Connect both devices to the same local network. Keep Phone QR open and allow local network access.'
       async function poll(s) {
         if (session !== s || s.live) return
         try {
@@ -293,16 +273,19 @@
             // Let the computer supply a Wi-Fi candidate after the initial answer.
             await s.pc.setRemoteDescription({
               type: 'answer',
-              sdp: directAnswer(answer).replace(/^a=end-of-candidates\r?\n/gm, '')
+              sdp: localVideo(await codec.open(s.id, 'answer', answer)).replace(
+                /^a=end-of-candidates\r?\n/gm,
+                ''
+              )
             })
             s.answered = true
             if (session !== s || s.live) return
-            status('Computer found', 'Opening the direct Wi-Fi video connection…')
+            status('Computer found', 'Opening direct video…')
             s.help = setTimeout(() => {
               if (session === s && !s.live)
                 status(
-                  'Waiting for Wi-Fi video',
-                  'Allow local network access. Check that both devices use the same home network. Keep this page open.'
+                  'Waiting for local video',
+                  'Keep this page open. Check Connection help on your computer and allow local network access.'
                 )
             }, 5500)
           } else if (!answer) {
@@ -313,11 +296,16 @@
                 : 'Leave the Phone QR panel open on your computer. If the page reloaded, scan its new code.'
             )
           }
-          for (const line of candidates || []) {
-            if (!s.answered || s.seen.has(line) || s.live || session !== s) continue
-            // All media share the first transport (BUNDLE).
-            await s.pc.addIceCandidate({ candidate: line.slice(2), sdpMLineIndex: 0 })
-            s.seen.add(line)
+          if (candidates && s.answered && !s.retried) {
+            const extra = await codec.open(s.id, 'wifi', candidates)
+            for (const line of extra.split('\r\n')) {
+              if (session !== s || s.live) return
+              if (!localCandidate(line) || !line.startsWith('a=candidate:lan') || s.seen.has(line))
+                continue
+              await s.pc.addIceCandidate({ candidate: line.slice(2), sdpMLineIndex: 0 })
+              s.seen.add(line)
+            }
+            s.retried = true
           }
           s.failures = 0
         } catch (e) {
@@ -407,10 +395,12 @@
           await pc.setLocalDescription(await pc.createOffer())
           await gathered(pc)
           if (session !== s) return
+          const offer = await codec.seal(s.id, 'offer', localVideo(pc.localDescription.sdp))
+          if (session !== s) return
           s.posted = true
           for (let attempt = 0; session === s; attempt++) {
             try {
-              await send(s, 'offer', pc.localDescription.sdp)
+              await send(s, 'offer', offer)
               break
             } catch (e) {
               if (!(e instanceof TypeError) || attempt >= 2) throw e
