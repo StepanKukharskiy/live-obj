@@ -197,6 +197,34 @@
         button = document.querySelector('#action'),
         label = document.querySelector('#state'),
         hint = document.querySelector('#hint')
+      const [token, lanHint = ''] = location.hash.slice(1).split('~')
+      // The launcher embeds a private IPv4 hint locally in the QR. Only the
+      // invitation token goes to the pairing endpoint. Keep normal mDNS too.
+      function directAnswer(answer) {
+        if (
+          !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(lanHint) ||
+          lanHint.split('.').length !== 4 ||
+          !lanHint.split('.').every((n) => /^(0|[1-9]\d{0,2})$/.test(n) && Number(n) <= 255)
+        )
+          return answer
+        return answer
+          .split('\r\n')
+          .flatMap((line) => {
+            const f = line.split(' ')
+            if (
+              !line.startsWith('a=candidate:') ||
+              f[2]?.toLowerCase() !== 'udp' ||
+              !f[4]?.endsWith('.local') ||
+              f[7] !== 'host'
+            )
+              return [line]
+            f[0] = 'a=candidate:lan' + f[0].slice(12, 25)
+            f[3] = String(Number(f[3]) - 256)
+            f[4] = lanHint
+            return [line, f.join(' ')]
+          })
+          .join('\r\n')
+      }
       let session
       function status(title, detail, live = false) {
         label.textContent = title
@@ -208,7 +236,7 @@
           method: 'POST',
           cache: 'no-store',
           keepalive: action === 'end',
-          headers: { 'Content-Type': 'application/json', 'X-Spellshape-Camera': location.hash.slice(1) },
+          headers: { 'Content-Type': 'application/json', 'X-Spellshape-Camera': token },
           body: JSON.stringify({ id: s.id, action, sdp }),
           signal: action === 'end' ? undefined : s.abort.signal
         })
@@ -265,7 +293,7 @@
             // Let the computer supply a Wi-Fi candidate after the initial answer.
             await s.pc.setRemoteDescription({
               type: 'answer',
-              sdp: answer.replace(/^a=end-of-candidates\r?\n/gm, '')
+              sdp: directAnswer(answer).replace(/^a=end-of-candidates\r?\n/gm, '')
             })
             s.answered = true
             if (session !== s || s.live) return
@@ -274,7 +302,7 @@
               if (session === s && !s.live)
                 status(
                   'Waiting for Wi-Fi video',
-                  'Open Connection help on the computer. Enter its Wi-Fi IPv4 address there and keep this page open.'
+                  'Allow local network access. Check that both devices use the same home network. Keep this page open.'
                 )
             }, 5500)
           } else if (!answer) {
