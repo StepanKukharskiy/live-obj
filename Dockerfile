@@ -20,6 +20,8 @@ RUN npm ci
 RUN npx svelte-kit sync
 # Copy application code
 COPY . .
+# Isolate the optional /studio endpoint dependencies from the main app.
+RUN npm ci --prefix studio --omit=dev --ignore-scripts --no-audit --no-fund
 # Build the application
 RUN npm run build
 # Set the start command
