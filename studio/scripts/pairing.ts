@@ -4,24 +4,19 @@ type Call = {
   id: string
   offer: string
   answer?: string
-  candidates?: string[]
+  candidates?: string
   receiver?: string
   phoneAt: number
   desktopAt: number
 }
 
 const validId = (id: unknown): id is string => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id)
-function videoOnly(sdp: unknown): sdp is string {
-  return (
-    typeof sdp === 'string' &&
-    sdp.startsWith('v=0') &&
-    /^m=video /m.test(sdp) &&
-    !/^m=(?!video |application )/m.test(sdp) &&
-    (sdp.match(/^m=video /gm) ?? []).length === 1
-  )
+// The server has no QR key. It holds a single bounded encrypted message
+// per negotiation step. The two browsers enforce the video-only policy.
+function sealed(data: unknown): data is string {
+  return typeof data === 'string' && data.length >= 43 && /^v1\.[A-Za-z0-9+/]+={0,2}$/.test(data)
 }
 
-// One sender and one authenticated receiver per invitation. Only SDP, never media.
 export class Pairing {
   private call?: Call
   private expire?: NodeJS.Timeout
@@ -66,15 +61,12 @@ export class Pairing {
           return reply(200, { id: c.id, offer: c.answer ? undefined : c.offer })
         }
         if (c.receiver !== receiver || c.id !== id) return reply(410)
-        if (action === 'wifi' && c.answer && videoOnly(sdp)) {
-          // Send only new host candidates from the same desktop, never another offer.
+        if (action === 'wifi' && c.answer && sealed(sdp)) {
+          if (c.candidates && c.candidates !== sdp) return reply(409)
           c.candidates = sdp
-            .split('\r\n')
-            .filter((line) => line.startsWith('a=candidate:lan'))
-            .slice(0, 12)
           return reply(200)
         }
-        if (action === 'answer' && videoOnly(sdp) && (!c.answer || c.answer === sdp)) {
+        if (action === 'answer' && sealed(sdp) && (!c.answer || c.answer === sdp)) {
           c.answer = sdp
           this.lease()
           return reply(200)
@@ -82,8 +74,8 @@ export class Pairing {
       } else {
         if (!validId(id)) return reply(400)
         if (action === 'offer') {
-          if (!videoOnly(sdp)) return reply(400)
-          if (c && c.id !== id) return reply(409)
+          if (!sealed(sdp)) return reply(400)
+          if (c && (c.id !== id || c.offer !== sdp)) return reply(409)
           if (!c) this.call = { id, offer: sdp, phoneAt: now, desktopAt: now }
           this.lease()
           return reply(200)
