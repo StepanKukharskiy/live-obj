@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Phone camera · Spellshape</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #222;
+        background: #f8f8f6;
+        font:
+          16px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 740px;
+        height: 100vh;
+        height: 100dvh;
+        margin: auto;
+        display: flex;
+        flex-direction: column;
+        padding: max(env(safe-area-inset-top), 18px) 18px max(env(safe-area-inset-bottom), 18px);
+        gap: 16px;
+      }
+      header,
+      section {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      b {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        font-size: 19px;
+        letter-spacing: -0.6px;
+      }
+      small {
+        font-size: 13px;
+        color: #616161;
+      }
+      figure {
+        position: relative;
+        margin: 0;
+        border-radius: 14px;
+        background: white;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        border: 1px solid #e1e2e6;
+        display: grid;
+        place-items: center;
+      }
+      video {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        object-fit: contain;
+        background: #131416;
+      }
+      #intro {
+        text-align: center;
+        padding: 16px;
+      }
+      h1 {
+        font-size: 23px;
+        letter-spacing: -0.7px;
+        margin: 12px 0 8px;
+        line-height: 1.2;
+      }
+      p {
+        margin: 0 auto;
+        max-width: 310px;
+        font-size: 15px;
+        color: #555;
+      }
+      #state {
+        font-weight: 600;
+        color: #2563eb;
+        font-size: 14px;
+      }
+      #state.live {
+        color: #087d70;
+      }
+      #hint {
+        margin: 6px 0 0;
+      }
+      button {
+        border: 0;
+        border-radius: 9px;
+        background: #2563eb;
+        color: white;
+        font-family: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        padding: 15px;
+        width: 100%;
+      }
+      button.on {
+        background: white;
+        border: 1px solid #d8dbe1;
+        color: #222;
+      }
+      @media (orientation: landscape) and (max-height: 530px) {
+        main {
+          max-width: none;
+          display: grid;
+          grid-template-columns: 1fr 220px;
+          grid-template-rows: auto 1fr auto;
+          padding: 12px max(env(safe-area-inset-right), 16px) 12px max(env(safe-area-inset-left), 16px);
+          gap: 12px;
+        }
+        figure {
+          grid-column: 1;
+          grid-row: 1/4;
+        }
+        header,
+        section,
+        button {
+          grid-column: 2;
+        }
+        header small {
+          display: none;
+        }
+        #intro svg {
+          height: 65px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b
+          ><svg
+            width="33"
+            height="26"
+            viewBox="0 0 36 30"
+            fill="none"
+            stroke="#2563eb"
+            stroke-width="1.8"
+          >
+            <path
+              d="M2 22Q11 -16 34 21M2 23Q12 -8 34 22M2 24Q13 0 34 23M2 25Q14 8 34 24M2 26Q15 16 34 25"
+            /></svg
+          >Spellshape</b
+        ><small>Phone camera</small>
+      </header>
+      <figure>
+        <div id="intro">
+          <svg
+            width="188"
+            height="132"
+            viewBox="0 0 188 132"
+            fill="none"
+            stroke="#2563eb"
+            stroke-width="2"
+          >
+            <rect x="9" y="8" width="170" height="116" rx="3" stroke="#ced6e6" stroke-width="1.3" />
+            <path d="M22 31v-9h9v9zM157 31v-9h9v9zM22 110v-9h9v9zM157 110v-9h9v9z" stroke-width="3" />
+            <path d="M39 76C22 52 71 24 92 42S133 22 148 54S122 96 110 89C89 76 67 112 39 76Z" />
+            <circle cx="63" cy="66" r="10" />
+            <circle cx="121" cy="65" r="8" />
+          </svg>
+          <h1>Show your drawing</h1>
+          <p>
+            Place the A4 sheet flat and keep all four corner marks in view. Watch the pavilion grow on
+            your computer.
+          </p>
+        </div>
+        <video muted autoplay playsinline hidden></video>
+      </figure>
+      <section>
+        <div>
+          <div role="status" id="state">Ready to pair</div>
+          <p id="hint">
+            Use the same Wi-Fi. Only start if you scanned your own computer’s code. Video goes directly
+            to that computer, without audio.
+          </p>
+        </div>
+      </section>
+      <button id="action">Start camera</button>
+    </main>
+    <script>
+      const video = document.querySelector('video'),
+        button = document.querySelector('#action'),
+        label = document.querySelector('#state'),
+        hint = document.querySelector('#hint')
+      let session
+      function status(title, detail, live = false) {
+        label.textContent = title
+        label.className = live ? 'live' : ''
+        hint.textContent = detail
+      }
+      async function send(s, action, sdp) {
+        const res = await fetch(location.pathname + '/signal', {
+          method: 'POST',
+          cache: 'no-store',
+          keepalive: action === 'end',
+          headers: { 'Content-Type': 'application/json', 'X-Spellshape-Camera': location.hash.slice(1) },
+          body: JSON.stringify({ id: s.id, action, sdp }),
+          signal: action === 'end' ? undefined : s.abort.signal
+        })
+        if (!res.ok)
+          throw Error(
+            res.status === 409
+              ? 'Another camera is paired. Stop it first.'
+              : 'Reopen Phone QR on the computer and scan the latest code.'
+          )
+        return res.json()
+      }
+      function end(s, reason = 'Camera stopped', help = 'Open Phone QR on the computer to pair again.') {
+        if (!s || session !== s) return
+        session = null
+        clearTimeout(s.timer)
+        clearTimeout(s.limit)
+        clearTimeout(s.lost)
+        s.abort.abort()
+        if (s.posted && !s.answered) send(s, 'end').catch(() => {})
+        s.channel?.close()
+        s.pc?.close()
+        s.stream?.getTracks().forEach((track) => track.stop())
+        s.wake?.release().catch(() => {})
+        video.srcObject = null
+        video.hidden = true
+        button.textContent = 'Start camera'
+        button.className = ''
+        status(reason, help)
+      }
+      function gathered(pc) {
+        return new Promise((resolve) => {
+          const finish = () => {
+            clearTimeout(timer)
+            pc.removeEventListener('icegatheringstatechange', check)
+            resolve()
+          }
+          const timer = setTimeout(finish, 3500)
+          const check = () => {
+            if (pc.iceGatheringState === 'complete') finish()
+          }
+          pc.addEventListener('icegatheringstatechange', check)
+          check()
+        })
+      }
+      const network =
+        'Connect both devices to the same Wi-Fi. Keep Phone QR open and allow local network access.'
+      async function poll(s) {
+        if (session !== s) return
+        try {
+          const { answer } = await send(s, 'poll')
+          if (session !== s) return
+          if (answer && !s.answered) {
+            await s.pc.setRemoteDescription({ type: 'answer', sdp: answer })
+            s.answered = true
+            return
+          }
+          s.failures = 0
+        } catch (e) {
+          if (session !== s) return
+          if (!(e instanceof TypeError) || ++s.failures > 2)
+            return end(s, 'Pairing ended', e instanceof TypeError ? network : e.message)
+        }
+        if (session === s) s.timer = setTimeout(() => poll(s), 800)
+      }
+      async function start() {
+        if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
+          return status('Camera unavailable', 'Open the code in Safari on iPhone or Chrome on Android.')
+        const s = (session = {
+          id: Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+            n.toString(16).padStart(2, '0')
+          ).join(''),
+          abort: new AbortController(),
+          failures: 0
+        })
+        button.textContent = 'Cancel'
+        button.className = 'on'
+        status('Waiting for permission', 'Allow access to the rear camera.')
+        try {
+          const camera = (exact) =>
+            navigator.mediaDevices.getUserMedia({
+              audio: false,
+              video: {
+                width: { ideal: 1920 },
+                height: { ideal: 1080 },
+                frameRate: { ideal: 20, max: 30 },
+                facingMode: exact ? { exact: 'environment' } : { ideal: 'environment' }
+              }
+            })
+          const stream = await camera(true).catch((e) => {
+            if (session === s && ['OverconstrainedError', 'NotFoundError'].includes(e.name))
+              return camera(false)
+            throw e
+          })
+          if (session !== s) return stream.getTracks().forEach((t) => t.stop())
+          s.stream = stream
+          const track = stream.getVideoTracks()[0]
+          track.onended = () => end(s, 'Camera disconnected')
+          video.hidden = false
+          video.srcObject = stream
+          video.muted = true
+          await video.play()
+          if (session !== s) return
+          button.textContent = 'Stop camera'
+          status('Connecting to your computer…', 'Keep Phone QR open on your computer.')
+          s.limit = setTimeout(() => end(s, 'Could not connect', network), 26000)
+          navigator.wakeLock
+            ?.request('screen')
+            .then((w) => {
+              if (session === s) s.wake = w
+              else w.release()
+            })
+            .catch(() => {})
+          const pc = (s.pc = new RTCPeerConnection({ iceServers: [] }))
+          const ch = (s.channel = pc.createDataChannel('studio'))
+          ch.onmessage = (e) => {
+            if (session !== s || typeof e.data !== 'string') return
+            clearTimeout(s.limit)
+            status('Live on computer', e.data.slice(0, 180), true)
+          }
+          ch.onclose = () => end(s)
+          pc.oniceconnectionstatechange = () => {
+            clearTimeout(s.lost)
+            if (pc.iceConnectionState === 'disconnected')
+              s.lost = setTimeout(() => end(s, 'Connection lost', network), 6000)
+            if (pc.iceConnectionState === 'failed') end(s, 'Connection failed', network)
+          }
+          pc.addTransceiver(track, { direction: 'sendonly', streams: [stream] })
+          await pc.setLocalDescription(await pc.createOffer())
+          await gathered(pc)
+          if (session !== s) return
+          s.posted = true
+          await send(s, 'offer', pc.localDescription.sdp)
+          await poll(s)
+        } catch (e) {
+          end(
+            s,
+            'Camera unavailable',
+            e.name === 'NotAllowedError'
+              ? 'Allow camera access for this site in Safari or Chrome, then tap Start camera.'
+              : e instanceof TypeError
+                ? network
+                : e.message || network
+          )
+        }
+      }
+      button.onclick = () => (session ? end(session) : start())
+      window.addEventListener('pagehide', () => end(session))
+    </script>
+  </body>
+</html>

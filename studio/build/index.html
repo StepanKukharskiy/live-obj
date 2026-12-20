@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="icon" href="/favicon.svg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link href="/_app/immutable/bundle.wF-DUP2E.js" rel="modulepreload">
+		
+		<link href="/_app/immutable/assets/bundle.CecnJKpz.css" rel="stylesheet"></head>
+<body>
+  <div id="studio-boot" style="position:fixed;inset:0;z-index:1000;background:white;color:#222;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,sans-serif">
+    <div style="max-width:320px">
+      <strong style="color:#2563eb;font-size:21px">Spellshape</strong>
+      <p id="boot-message" role="status">Loading the studio…</p>
+      <noscript>Enable JavaScript to use the studio.</noscript>
+      <div id="boot-help" hidden>
+        <p>Check your connection and try again. If you scanned a code, keep the computer awake and open the latest code in Safari or Chrome.</p>
+        <button type="button" style="background:#2563eb;border:0;border-radius:7px;color:white;padding:12px 18px;font:inherit" onclick="location.reload()">Try again</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function help() {
+        var message = document.getElementById('boot-message')
+        if (!message) return
+        message.textContent = 'The studio is taking too long to load.'
+        document.getElementById('boot-help').hidden = false
+      }
+      setTimeout(help, 12000)
+      window.addEventListener('unhandledrejection', help, { once: true })
+      window.addEventListener('error', help, { once: true })
+    })()
+  </script>
+  <div style="display: contents">
+			<script>
+				{
+					__sveltekit_1cl4xni = {
+						base: "",
+						version: "1797764663995"
+					};
+
+					const element = document.currentScript.parentElement;
+
+					import("/_app/immutable/bundle.wF-DUP2E.js").then((app) => {
+						app.start(element)
+					});
+				}
+			</script>
+		</div>
+</body>
+</html>
