@@ -225,9 +225,10 @@
         session = null
         clearTimeout(s.timer)
         clearTimeout(s.limit)
+        clearTimeout(s.help)
         clearTimeout(s.lost)
         s.abort.abort()
-        if (s.posted && !s.answered) send(s, 'end').catch(() => {})
+        if (s.posted && !s.live) send(s, 'end').catch(() => {})
         s.channel?.close()
         s.pc?.close()
         s.stream?.getTracks().forEach((track) => track.stop())
@@ -256,22 +257,47 @@
       const network =
         'Connect both devices to the same Wi-Fi. Keep Phone QR open and allow local network access.'
       async function poll(s) {
-        if (session !== s) return
+        if (session !== s || s.live) return
         try {
-          const { answer } = await send(s, 'poll')
-          if (session !== s) return
+          const { answer, candidates, desktop } = await send(s, 'poll')
+          if (session !== s || s.live) return
           if (answer && !s.answered) {
-            await s.pc.setRemoteDescription({ type: 'answer', sdp: answer })
+            // Let the computer supply a Wi-Fi candidate after the initial answer.
+            await s.pc.setRemoteDescription({
+              type: 'answer',
+              sdp: answer.replace(/^a=end-of-candidates\r?\n/gm, '')
+            })
             s.answered = true
-            return
+            if (session !== s || s.live) return
+            status('Computer found', 'Opening the direct Wi-Fi video connection…')
+            s.help = setTimeout(() => {
+              if (session === s && !s.live)
+                status(
+                  'Waiting for Wi-Fi video',
+                  'Open Connection help on the computer. Enter its Wi-Fi IPv4 address there and keep this page open.'
+                )
+            }, 5500)
+          } else if (!answer) {
+            status(
+              desktop ? 'Computer found' : 'Waiting for computer',
+              desktop
+                ? 'Preparing video…'
+                : 'Leave the Phone QR panel open on your computer. If the page reloaded, scan its new code.'
+            )
+          }
+          for (const line of candidates || []) {
+            if (!s.answered || s.seen.has(line) || s.live || session !== s) continue
+            // All media share the first transport (BUNDLE).
+            await s.pc.addIceCandidate({ candidate: line.slice(2), sdpMLineIndex: 0 })
+            s.seen.add(line)
           }
           s.failures = 0
         } catch (e) {
-          if (session !== s) return
-          if (!(e instanceof TypeError) || ++s.failures > 2)
+          if (session !== s || s.live) return
+          if (!s.answered && (!(e instanceof TypeError) || ++s.failures > 4))
             return end(s, 'Pairing ended', e instanceof TypeError ? network : e.message)
         }
-        if (session === s) s.timer = setTimeout(() => poll(s), 800)
+        if (session === s && !s.live) s.timer = setTimeout(() => poll(s), 850)
       }
       async function start() {
         if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection)
@@ -281,6 +307,7 @@
             n.toString(16).padStart(2, '0')
           ).join(''),
           abort: new AbortController(),
+          seen: new Set(),
           failures: 0
         })
         button.textContent = 'Cancel'
@@ -313,7 +340,17 @@
           if (session !== s) return
           button.textContent = 'Stop camera'
           status('Connecting to your computer…', 'Keep Phone QR open on your computer.')
-          s.limit = setTimeout(() => end(s, 'Could not connect', network), 26000)
+          s.limit = setTimeout(
+            () =>
+              end(
+                s,
+                'Could not connect',
+                s.answered
+                  ? 'Check Connection help on the computer, then tap Start camera again.'
+                  : 'Open Phone QR on the computer and scan a fresh code.'
+              ),
+            62000
+          )
           navigator.wakeLock
             ?.request('screen')
             .then((w) => {
@@ -325,6 +362,9 @@
           const ch = (s.channel = pc.createDataChannel('studio'))
           ch.onmessage = (e) => {
             if (session !== s || typeof e.data !== 'string') return
+            s.live = true
+            clearTimeout(s.timer)
+            clearTimeout(s.help)
             clearTimeout(s.limit)
             status('Live on computer', e.data.slice(0, 180), true)
           }
@@ -340,7 +380,15 @@
           await gathered(pc)
           if (session !== s) return
           s.posted = true
-          await send(s, 'offer', pc.localDescription.sdp)
+          for (let attempt = 0; session === s; attempt++) {
+            try {
+              await send(s, 'offer', pc.localDescription.sdp)
+              break
+            } catch (e) {
+              if (!(e instanceof TypeError) || attempt >= 2) throw e
+              await new Promise((r) => setTimeout(r, 600))
+            }
+          }
           await poll(s)
         } catch (e) {
           end(
