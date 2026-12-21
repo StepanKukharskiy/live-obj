@@ -21,7 +21,9 @@ export function publicFile(file: string) {
   const key = file.replaceAll('\\', '/')
   if (key.split('/').some((part) => !part || part === '..' || part === '.')) return
   if (
-    /^(?:index\.html|favicon\.svg|_app\/(?:version\.json|immutable\/[\w./-]+))$/.test(key) &&
+    /^(?:index\.html|favicon\.svg|spellshape_text_logo\.svg|_app\/(?:version\.json|immutable\/[\w./-]+))$/.test(
+      key
+    ) &&
     Object.hasOwn(types, extname(key))
   )
     return '/' + key
@@ -56,7 +58,8 @@ export function phoneOrigin(
         body
           .toString()
           .replaceAll('/_app/', invite + '/_app/')
-          .replace('/favicon.svg', invite + '/favicon.svg')
+          .replaceAll('/favicon.svg', invite + '/favicon.svg')
+          .replaceAll('/spellshape_text_logo.svg', invite + '/spellshape_text_logo.svg')
       )
     }
     const compressed = /\.(?:css|html|js)$/.test(key) ? gzipSync(body) : undefined

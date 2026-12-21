@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Phone camera · Spellshape</title>
     <style>
       * {
@@ -35,12 +36,10 @@
         justify-content: space-between;
         gap: 12px;
       }
-      b {
+      .brand {
         display: flex;
-        gap: 9px;
+        gap: 8px;
         align-items: center;
-        font-size: 19px;
-        letter-spacing: -0.6px;
       }
       small {
         font-size: 13px;
@@ -142,20 +141,11 @@
   <body>
     <main>
       <header>
-        <b
-          ><svg
-            width="33"
-            height="26"
-            viewBox="0 0 36 30"
-            fill="none"
-            stroke="#2563eb"
-            stroke-width="1.8"
-          >
-            <path
-              d="M2 22Q11 -16 34 21M2 23Q12 -8 34 22M2 24Q13 0 34 23M2 25Q14 8 34 24M2 26Q15 16 34 25"
-            /></svg
-          >Spellshape</b
-        ><small>Phone camera</small>
+        <div class="brand">
+          <img src="./favicon.svg" alt="" width="28" height="30" />
+          <img src="./spellshape_text_logo.svg" alt="Spellshape" width="124" height="16" />
+        </div>
+        <small>Phone camera</small>
       </header>
       <figure>
         <div id="intro">
