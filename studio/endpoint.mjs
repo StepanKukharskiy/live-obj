@@ -14,6 +14,10 @@ export async function serve(request) {
   const method = request.method
   // SvelteKit normalizes trailing slashes before dispatch.
   const path = pathname === '/studio/__iphone' ? '/__iphone/' : pathname.slice('/studio'.length)
+  if (path === '/author') {
+    const { author } = await import('./author.mjs')
+    return author(request, origin)
+  }
   const req = {
     method,
     url: pathname + search,
