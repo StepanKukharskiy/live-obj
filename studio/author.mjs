@@ -65,6 +65,18 @@ function adapter(provider, model, key, text) {
         },
         (r) => r.candidates?.[0]?.content?.parts?.find((p) => p.text && !p.thought)?.text
       ]
+    case 'openrouter':
+      return [
+        'https://openrouter.ai/api/v1/chat/completions',
+        bearer,
+        {
+          model,
+          messages: [{ role: 'system', content: instruction }, ...messages],
+          max_tokens: 4096,
+          stream: false
+        },
+        (r) => r.choices?.[0]?.message?.content
+      ]
     case 'kimi':
       return [
         'https://api.moonshot.ai/v1/chat/completions',
@@ -127,7 +139,12 @@ export async function author(request, origin) {
       !text.trim() ||
       text.length > 6000 ||
       typeof model !== 'string' ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(model)
+      model.length > 96 ||
+      !(
+        provider === 'openrouter'
+          ? /^[a-zA-Z0-9][a-zA-Z0-9._-]*\/[a-zA-Z0-9][a-zA-Z0-9._:-]*$/
+          : /^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/
+      ).test(model)
     )
       return reply(400)
     const plan = adapter(provider, model, key, text)
@@ -142,7 +159,7 @@ export async function author(request, origin) {
     })
     if (!upstream.ok) {
       await upstream.body?.cancel()
-      return reply([400, 401, 403, 404, 429].includes(upstream.status) ? upstream.status : 502)
+      return reply([400, 401, 402, 403, 404, 429].includes(upstream.status) ? upstream.status : 502)
     }
     const result = extract(await boundedJson(upstream, 128000))
     if (typeof result !== 'string' || !result.length || result.length > 4096 || result.includes(key))
