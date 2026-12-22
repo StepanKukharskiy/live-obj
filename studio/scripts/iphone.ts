@@ -8,6 +8,7 @@ import { gzipSync } from 'node:zlib'
 import type { Plugin, ViteDevServer, PreviewServer } from 'vite'
 
 const types: Record<string, string> = {
+  '.zip': 'application/zip',
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.html': 'text/html',
@@ -21,7 +22,7 @@ export function publicFile(file: string) {
   const key = file.replaceAll('\\', '/')
   if (key.split('/').some((part) => !part || part === '..' || part === '.')) return
   if (
-    /^(?:index\.html|favicon\.svg|spellshape_text_logo\.svg|_app\/(?:version\.json|immutable\/[\w./-]+))$/.test(
+    /^(?:Spellshape-Grasshopper\.zip|index\.html|favicon\.svg|spellshape_text_logo\.svg|_app\/(?:version\.json|immutable\/[\w./-]+))$/.test(
       key
     ) &&
     Object.hasOwn(types, extname(key))
