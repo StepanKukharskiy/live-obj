@@ -79,7 +79,11 @@ export function phoneOrigin(
     res.setHeader('Permissions-Policy', 'camera=(self), microphone=()')
     res.setHeader(
       'Content-Security-Policy',
-      "frame-ancestors 'none'; connect-src 'self' blob:; form-action 'none'; base-uri 'none'"
+      "frame-ancestors 'none'; connect-src 'self' blob:" +
+        (path === '/studio'
+          ? ' http://127.0.0.1:47831 http://127.0.0.1:47832 http://127.0.0.1:47833'
+          : '') +
+        "; form-action 'none'; base-uri 'none'"
     )
     if (path === invite + '/camera/signal') {
       void pairing.signal(req, res)
