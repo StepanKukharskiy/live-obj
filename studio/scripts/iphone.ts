@@ -81,7 +81,7 @@ export function phoneOrigin(
       'Content-Security-Policy',
       "frame-ancestors 'none'; connect-src 'self' blob:" +
         (path === '/studio'
-          ? ' http://127.0.0.1:47831 http://127.0.0.1:47832 http://127.0.0.1:47833'
+          ? ' http://127.0.0.1:4194 http://127.0.0.1:47831 http://127.0.0.1:47832 http://127.0.0.1:47833'
           : '') +
         "; form-action 'none'; base-uri 'none'"
     )
