@@ -366,6 +366,34 @@
             .catch(() => {})
           const pc = (s.pc = new RTCPeerConnection({ iceServers: [] }))
           const ch = (s.channel = pc.createDataChannel('studio'))
+          // Only the paired computer can request a sharper sample. Send small
+          // ordered chunks to stay below mobile SCTP message limits.
+          const paper = pc.createDataChannel('paper-v1')
+          const sheet = document.createElement('canvas')
+          let encoding = false
+          paper.onmessage = async ({ data }) => {
+            if (session !== s || data !== 'frame' || encoding || paper.bufferedAmount) return
+            encoding = true
+            try {
+              const ratio = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight))
+              const w = Math.round(video.videoWidth * ratio),
+                h = Math.round(video.videoHeight * ratio)
+              if (!w || !h) return
+              if (sheet.width !== w) sheet.width = w
+              if (sheet.height !== h) sheet.height = h
+              sheet.getContext('2d').drawImage(video, 0, 0, w, h)
+              const blob = await new Promise((resolve) => sheet.toBlob(resolve, 'image/jpeg', 0.97))
+              if (!blob || blob.size > 1500000) return paper.close()
+              const bytes = new Uint8Array(await blob.arrayBuffer())
+              if (session !== s || paper.readyState !== 'open') return
+              for (let i = 0; i < bytes.length; i += 16384) paper.send(bytes.subarray(i, i + 16384))
+              paper.send('end')
+            } catch {
+              paper.close()
+            } finally {
+              encoding = false
+            }
+          }
           ch.onmessage = (e) => {
             if (session !== s || typeof e.data !== 'string') return
             s.live = true
